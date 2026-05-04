@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang=”en”>
+<head>
+    <meta charset=”UTF-8”>
+    <meta name=”viewport” content=”width=device-width, initial-scale=1.0”>
+    <title>Oseikrom Scavenger | Ultra-Hard Survival</title>
+    <style>
+        Body { margin: 0; overflow: hidden; background: #000; font-family: ‘Courier New’, Courier, monospace; }
+        #ui { position: absolute; bottom: 20px; left: 20px; color: #ff0000; text-shadow: 2px 2px #000; z-index: 10; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; border: 1px solid white; border-radius: 50%; transform: translate(-50%, -50%); z-index: 10; }
+        #overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; background: radial-gradient(circle, transparent 20%, black 150%); z-index: 5; }
+    </style>
+</head>
+<body>
+    <div id=”overlay”></div>
+    <div id=”crosshair”></div>
+    <div id=”ui”>
+        STAMINA: <span id=”stamina”>100</span>%<br>
+        LOOT: <span id=”loot”>0</span>/5
+    </div>
+
+    <script type=”importmap”>
+        { “imports”: { “three”: https://unpkg.com/three@0.160.0/build/three.module.js } }
+    </script>
+
+    <script type=”module”>
+        Import * as THREE from ‘three’;
+
+        // --- SCENE SETUP ---
+        Const scene = new THREE.Scene();
+        Scene.fog = new THREE.FogExp2(0x000000, 0.15);
+        Const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        Const renderer = new THREE.WebGLRenderer({ antialias: true });
+        Renderer.setSize(window.innerWidth, window.innerHeight);
+        Renderer.setPixelRatio(window.devicePixelRatio);
+        Document.body.appendChild(renderer.domElement);
+
+        // --- LIGHTING ---
+        Const flashLight = new THREE.SpotLight(0xffffff, 10, 25, Math.PI / 6, 0.5);
+        flashLight.castShadow = true;
+        scene.add(flashLight);
+        scene.add(flashLight.target);
+
+        // --- THE WORLD ---
+        Const floorGeo = new THREE.PlaneGeometry(100, 100);
+        Const floorMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+        Const floor = new THREE.Mesh(floorGeo, floorMat);
+        Floor.rotation.x = -Math.PI / 2;
+        Scene.add(floor);
+
+        // --- ENEMY (SHADOW STALKER) ---
+        Const enemyGeo = new THREE.BoxGeometry(1, 2, 1);
+        Const enemyMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.8 });
+        Const enemy = new THREE.Mesh(enemyGeo, enemyMat);
+        Enemy.position.set(-10, 1, -10);
+        Scene.add(enemy);
+
+        // --- LOOT BOX ---
+        Const lootBoxGeo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+        Const lootBoxMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffd700 });
+        Const lootBox = new THREE.Mesh(lootBoxGeo, lootBoxMat);
+        lootBox.position.set(5, 0.5, -5);
+        scene.add(lootBox);
+
+        // --- GAME STATE ---
+        Let stamina = 100;
+        Let lootCount = 0;
+        Let isDead = false;
+        Const keys = {};
+        Const moveSpeed = 0.1;
+
+        // --- CONTROLS ---
+        Document.addEventListener(‘keydown’, (e) => keys[e.code] = true);
+        Document.addEventListener(‘keyup’, (e) => keys[e.code] = false);
+        Document.addEventListener(‘mousedown’, () => document.body.requestPointerLock());
+
+        Let yaw = 0, pitch = 0;
+        Document.addEventListener(‘mousemove’, (e) => {
+            If (document.pointerLockElement) {
+                Yaw -= e.movementX * 0.002;
+                Pitch -= e.movementY * 0.002;
+                Pitch = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch));
+            }
+        });
+
+        Function triggerDeath(reason) {
+            isDead = true;
+            document.getElementById(‘overlay’).style.background = “rgba(255,0,0,0.5)”;
+            alert(“GAME OVER: “ + reason);
+            window.location.reload();
+        }
+
+        // --- MAIN LOOP ---
+        Function update() {
+            If (isDead) return;
+
+            // Movement & Stamina
+            Let currentSpeed = moveSpeed;
+            If (keys[‘ShiftLeft’] && stamina > 0) {
+                currentSpeed *= 1.8;
+                stamina -= 0.4;
+            } else if (stamina < 100) {
+                Stamina += 0.2;
+            }
+
+            If (stamina <= 0) triggerDeath(“EXHAUSTION”);
+
+            If (keys[‘KeyW’]) {
+                Camera.position.x -= Math.sin(yaw) * currentSpeed;
+                Camera.position.z -= Math.cos(yaw) * currentSpeed;
+            }
+            If (keys[‘KeyS’]) {
+                Camera.position.x += Math.sin(yaw) * currentSpeed;
+                Camera.position.z += Math.cos(yaw) * currentSpeed;
+            }
+
+            Camera.rotation.set(pitch, yaw, 0, ‘YXZ’);
+
+            // Flashlight
+            flashLight.position.copy(camera.position);
+            const targetPos = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+            flashLight.target.position.copy(targetPos);
+
+            // Enemy AI
+            Const dir = new THREE.Vector3().subVectors(camera.position, enemy.position).normalize();
+            Enemy.position.addScaledVector(dir, 0.015);
+            If (camera.position.distanceTo(enemy.position) < 1.5) triggerDeath(“CAUGHT BY THE SHADOW”);
+
+            // Loot Detection
+            If (camera.position.distanceTo(lootBox.position) < 1.2) {
+                lootCount++;
+                document.getElementById(‘loot’).innerText = lootCount;
+                lootBox.position.set(Math.random() * 40 – 20, 0.5, Math.random() * 40 – 20);
+            }
+
+            Document.getElementById(‘stamina’).innerText = Math.floor(stamina);
+            Renderer.render(scene, camera);
+            requestAnimationFrame(update);
+        }
+
+        Update();
+    </script>
+</body>
+</html>
+
