@@ -1,0 +1,16 @@
+{
+  "name": "Oseikrom Scavenger",
+  "short_name": "Scavenger",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#ff0000",
+  "description": "A hard survival game set in the dark streets.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/25/25231.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
